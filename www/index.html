@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Exit Time Calculator</title>
+  <style>
+    :root {
+      --bg:#0f172a; --card:#1e293b; --card-border:#334155;
+      --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8;
+      --accent-glow:rgba(56,189,248,.2); --pill-bg:#0f172a;
+      --success:#34d399;
+    }
+    *,*::before,*::after{box-sizing:border-box}
+    body{
+      margin:0;padding:1.25rem;min-height:100vh;
+      display:flex;align-items:center;justify-content:center;
+      background:var(--bg);color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    }
+    .app-card{
+      width:100%;max-width:400px;background:var(--card);
+      border:1px solid var(--card-border);border-radius:24px;
+      padding:1.75rem;box-shadow:0 20px 40px rgba(0,0,0,.4);
+    }
+    .header{text-align:center;margin-bottom:1.75rem}
+    .header h1{font-size:1.35rem;font-weight:700}
+    .header p{font-size:.85rem;color:var(--muted);margin-top:.25rem}
+    .section{margin-bottom:1.4rem}
+    .label-row{
+      display:flex;justify-content:space-between;align-items:center;
+      margin-bottom:.55rem
+    }
+    label{
+      font-size:.85rem;font-weight:600;color:var(--muted);
+      text-transform:uppercase;letter-spacing:.05em
+    }
+    .now-btn,.clockin-btn{
+      background:transparent;border:1px solid var(--accent);
+      color:var(--accent);font-size:.75rem;font-weight:600;
+      padding:.25rem .65rem;border-radius:999px;cursor:pointer;
+    }
+    .now-btn:active,.clockin-btn:active{background:var(--accent-glow)}
+    input[type=time]{
+      width:100%;font-size:1.5rem;font-weight:700;
+      padding:.85rem 1rem;text-align:center;
+      background:var(--pill-bg);border:1px solid var(--card-border);
+      color:var(--text);border-radius:14px;outline:none;
+      color-scheme:dark;
+    }
+    input[type=time]:focus{
+      border-color:var(--accent);
+      box-shadow:0 0 0 3px var(--accent-glow);
+    }
+    .shift-grid{
+      display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;
+    }
+    .shift-btn{
+      background:var(--pill-bg);border:1px solid var(--card-border);
+      color:var(--text);padding:.75rem .25rem;border-radius:12px;
+      font-size:.95rem;font-weight:600;cursor:pointer;
+      transition:all .15s ease;
+    }
+    .shift-btn span{
+      display:block;font-size:.68rem;font-weight:400;
+      color:var(--muted);margin-top:2px;
+    }
+    .shift-btn.active{
+      background:var(--accent);border-color:var(--accent);
+      color:#0f172a;
+    }
+    .shift-btn.active span{color:#0f172a;opacity:.85}
+    .custom-box{display:none;margin-top:.75rem;grid-template-columns:1fr 1fr;gap:.6rem}
+    .custom-box.visible{display:grid}
+    .custom-field{
+      background:var(--pill-bg);border:1px solid var(--card-border);
+      border-radius:12px;padding:.5rem .75rem;
+      display:flex;align-items:center;justify-content:space-between;
+    }
+    .custom-field input{
+      width:100%;background:transparent;border:none;
+      color:var(--text);font-size:1.05rem;font-weight:600;outline:none;
+    }
+    .custom-field span{font-size:.75rem;color:var(--muted)}
+    .toggle-row{
+      display:flex;align-items:center;justify-content:space-between;
+      background:var(--pill-bg);border:1px solid var(--card-border);
+      padding:.8rem 1rem;border-radius:14px;
+      margin-bottom:1.5rem;cursor:pointer;
+    }
+    .toggle-row span{font-size:.9rem;font-weight:500}
+    .toggle-row input{
+      width:18px;height:18px;accent-color:var(--accent);cursor:pointer;
+    }
+    .result-box{
+      background:linear-gradient(145deg,#0f172a,#162238);
+      border:1px solid var(--accent);border-radius:18px;
+      padding:1.4rem 1rem;text-align:center;
+      box-shadow:0 10px 25px var(--accent-glow);
+    }
+    .result-label{
+      font-size:.78rem;text-transform:uppercase;
+      letter-spacing:.08em;color:var(--accent);font-weight:700;
+    }
+    .result-time{
+      font-size:2.75rem;font-weight:800;letter-spacing:-.03em;
+      margin:.25rem 0;color:var(--text);
+    }
+    .result-formula{font-size:.8rem;color:var(--muted)}
+    .result-date{
+      font-size:.85rem;color:var(--muted);margin-top:.3rem;
+    }
+    .next-day-badge{
+      display:inline-block;background:rgba(52,211,153,.15);
+      color:var(--success);font-size:.72rem;font-weight:700;
+      padding:.2rem .55rem;border-radius:999px;margin-top:.35rem;
+    }
+    .entrance-info{
+      font-size:.75rem;color:var(--muted);margin-top:.2rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-card">
+    <div class="header">
+      <h1>Exit Time Calculator</h1>
+      <p>Entrance + Shift − 15 m − 30 m</p>
+    </div>
+
+    <!-- Entrance section --------------------------------------------------- -->
+    <div class="section">
+      <div class="label-row">
+        <label for="entrance">Entrance Time</label>
+        <div>
+          <button type="button" class="now-btn" id="nowBtn">Set Now</button>
+          <button type="button" class="clockin-btn" id="clockInBtn">Clock‑In</button>
+        </div>
+      </div>
+      <input type="time" id="entrance" value="08:00" />
+      <div class="entrance-info" id="entranceInfo"></div>
+    </div>
+
+    <!-- Shift selector ------------------------------------------------------ -->
+    <div class="section">
+      <div class="label-row"><label>Worked Time</label></div>
+      <div class="shift-grid">
+        <button type="button" class="shift-btn active" data-mins="570">
+          9.5 <span>9h 30m</span>
+        </button>
+        <button type="button" class="shift-btn" data-mins="540">
+          9 <span>9h 00m</span>
+        </button>
+        <button type="button" class="shift-btn" data-mins="450">
+          7.30 <span>7h 30m</span>
+        </button>
+        <button type="button" class="shift-btn" data-mins="custom">
+          Custom <span>HH:MM</span>
+        </button>
+      </div>
+
+      <div class="custom-box" id="customBox">
+        <div class="custom-field">
+          <input type="number" id="customH" min="0" max="23" value="8" />
+          <span>hrs</span>
+        </div>
+        <div class="custom-field">
+          <input type="number" id="customM" min="0" max="59" value="0" />
+          <span>min</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Deductions ---------------------------------------------------------- -->
+    <label class="toggle-row" for="deduct15">
+      <span>Subtract 15 minutes (‑15 m)</span>
+      <input type="checkbox" id="deduct15" checked />
+    </label>
+
+    <label class="toggle-row" for="deduct30">
+      <span>Subtract 30 minutes (‑30 m)</span>
+      <input type="checkbox" id="deduct30" checked />
+    </label>
+
+    <!-- Result -------------------------------------------------------------- -->
+    <div class="result-box">
+      <div class="result-label">Your Exit Time</div>
+      <div class="result-time" id="exitTime">17:15</div>
+      <div class="result-formula" id="formulaText">08:00 + 9h 30m − 15m − 30m</div>
+      <div class="result-date" id="dateInfo"></div>
+      <div id="nextDayWrap"></div>
+    </div>
+  </div>
+
+  <script>
+    /* ---------- ELEMENTS ---------- */
+    const entranceInput   = document.getElementById('entrance');
+    const nowBtn          = document.getElementById('nowBtn');
+    const clockInBtn      = document.getElementById('clockInBtn');
+    const entranceInfo    = document.getElementById('entranceInfo');
+    const shiftBtns       = document.querySelectorAll('.shift-btn');
+    const customBox       = document.getElementById('customBox');
+    const customH         = document.getElementById('customH');
+    const customM         = document.getElementById('customM');
+    const deduct15        = document.getElementById('deduct15');
+    const deduct30        = document.getElementById('deduct30');
+    const exitTimeEl      = document.getElementById('exitTime');
+    const formulaTextEl   = document.getElementById('formulaText');
+    const dateInfoEl      = document.getElementById('dateInfo');
+    const nextDayWrap     = document.getElementById('nextDayWrap');
+
+    /* ---------- STATE ---------- */
+    let selectedShiftMins = 570; // default 9.5 h (570 min)
+    let isCustom = false;
+
+    const pad = n => String(n).padStart(2, '0');
+
+    /* ---------- PERSISTENCE ---------- */
+    function loadSettings() {
+      // entrance time (only HH:MM)
+      const savedEntrance = localStorage.getItem('entranceTime');
+      if (savedEntrance) entranceInput.value = savedEntrance;
+
+      // saved full dated clock‑in (optional)
+      const savedClockIn = localStorage.getItem('clockInFull');
+      if (savedClockIn) {
+        entranceInfo.textContent = `Clock‑In: ${savedClockIn}`;
+      }
+
+      // shift
+      const savedShift = localStorage.getItem('shiftMins');
+      if (savedShift) {
+        shiftBtns.forEach(b => b.classList.remove('active'));
+        const btn = [...shiftBtns].find(b => b.dataset.mins === savedShift);
+        if (btn) {
+          btn.classList.add('active');
+          selectedShiftMins = parseInt(savedShift, 10);
+          isCustom = false;
+          customBox.classList.remove('visible');
+        } else {
+          // custom
+          const customBtn = document.querySelector('.shift-btn[data-mins="custom"]');
+          customBtn.classList.add('active');
+          isCustom = true;
+          customBox.classList.add('visible');
+          customH.value = localStorage.getItem('customH') || '0';
+          customM.value = localStorage.getItem('customM') || '0';
+        }
+      }
+
+      // deductions
+      const d15 = localStorage.getItem('deduct15');
+      if (d15 !== null) deduct15.checked = d15 === 'true';
+      const d30 = localStorage.getItem('deduct30');
+      if (d30 !== null) deduct30.checked = d30 === 'true';
+    }
+
+    function saveSettings() {
+      localStorage.setItem('entranceTime', entranceInput.value);
+      // shift
+      localStorage.setItem('shiftMins', isCustom ? 'custom' : String(selectedShiftMins));
+      if (isCustom) {
+        localStorage.setItem('customH', customH.value);
+        localStorage.setItem('customM', customM.value);
+      }
+      // deductions
+      localStorage.setItem('deduct15', deduct15.checked);
+      localStorage.setItem('deduct30', deduct30.checked);
+    }
+
+    /* ---------- CLOCK‑IN LOGIC ---------- */
+    function recordClockIn() {
+      const now = new Date();
+      const dateStr = now.toISOString().split('T')[0];               // YYYY‑MM‑DD
+      const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`; // HH:MM
+      const full = `${dateStr} ${timeStr}`;
+
+      // Show it in the UI
+      entranceInfo.textContent = `Clock‑In: ${full}`;
+
+      // Save for later sessions
+      localStorage.setItem('clockInFull', full);
+
+      // Also fill the time input (so calculations use this moment)
+      entranceInput.value = timeStr;
+      calculate();   // re‑run after we just set a new entrance
+      saveSettings(); // persist the plain HH:MM as before
+    }
+
+    /* ---------- CALCULATION ---------- */
+    function calculate() {
+      const timeVal = entranceInput.value;
+      if (!timeVal) return;
+      const [inH, inM] = timeVal.split(':').map(Number);
+      const startMins = inH * 60 + inM;
+
+      // Work minutes
+      let workMins = selectedShiftMins;
+      if (isCustom) {
+        const h = Math.max(0, parseInt(customH.value, 10) || 0);
+        const m = Math.max(0, Math.min(59, parseInt(customM.value, 10) || 0));
+        workMins = h * 60 + m;
+      }
+
+      // Total deduction
+      const deduction = (deduct15.checked ? 15 : 0) + (deduct30.checked ? 30 : 0);
+      let endMins = startMins + workMins - deduction;
+
+      // Normalise days
+      let dayOffset = 0;
+      while (endMins < 0) { endMins += 1440; dayOffset--; }
+      if (endMins >= 1440) {
+        dayOffset = Math.floor(endMins / 1440);
+        endMins = endMins % 1440;
+      }
+
+      const outH = Math.floor(endMins / 60);
+      const outM = endMins % 60;
+      exitTimeEl.textContent = `${pad(outH)}:${pad(outM)}`;
+
+      // Human‑readable formula
+      const workH = Math.floor(workMins / 60);
+      const workM = workMins % 60;
+      const parts = [
+        `${timeVal}`,
+        `+ ${workH}h ${pad(workM)}m`,
+        deduct15.checked ? `− 15m` : '',
+        deduct30.checked ? `− 30m` : ''
+      ].filter(Boolean).join(' ');
+      formulaTextEl.textContent = parts;
+
+      // Build Date object for the resulting moment.
+      // Start with today’s date (or the saved clock‑in date if it exists)
+      let startDate = new Date();
+      const savedClockIn = localStorage.getItem('clockInFull');
+      if (savedClockIn) {
+        // savedClockIn = "2026‑12‑22 08:15"
+        const [d, t] = savedClockIn.split(' ');
+        startDate = new Date(`${d}T${t}:00`);
+        // Override hour/minute with the selected entrance time (in case user edited the input)
+        startDate.setHours(inH, inM, 0, 0);
+      } else {
+        startDate.setHours(inH, inM, 0, 0);
+      }
+
+      // Apply work minutes & deductions
+      startDate.setMinutes(startDate.getMinutes() + workMins - deduction);
+
+      // Format result date (e.g. "Mon 22 Dec 2026")
+      const options = { weekday:'short', day:'numeric', month:'short', year:'numeric' };
+      const formattedResultDate = startDate.toLocaleDateString(undefined, options);
+      dateInfoEl.textContent = formattedResultDate;
+
+      // Next‑day badge (still useful when you only look at time)
+      nextDayWrap.innerHTML = dayOffset > 0
+        ? `<div class="next-day-badge">+${dayOffset} day${dayOffset>1?'s':''}</div>`
+        : '';
+    }
+
+    /* ---------- EVENT LISTENERS ---------- */
+    // Shift buttons
+    shiftBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        shiftBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const mode = btn.dataset.mins;
+        if (mode === 'custom') {
+          isCustom = true;
+          customBox.classList.add('visible');
+        } else {
+          isCustom = false;
+          selectedShiftMins = parseInt(mode, 10);
+          customBox.classList.remove('visible');
+        }
+        calculate();
+        saveSettings();
+      });
+    });
+
+    // Set now (time‑only)
+    nowBtn.addEventListener('click', () => {
+      const now = new Date();
+      entranceInput.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      calculate();
+      saveSettings();
+    });
+
+    // Clock‑in (time + date)
+    clockInBtn.addEventListener('click', recordClockIn);
+
+    // Other inputs
+    entranceInput.addEventListener('input', () => { calculate(); saveSettings(); });
+    customH.addEventListener('input', () => { calculate(); saveSettings(); });
+    customM.addEventListener('input', () => { calculate(); saveSettings(); });
+    deduct15.addEventListener('change', () => { calculate(); saveSettings(); });
+    deduct30.addEventListener('change', () => { calculate(); saveSettings(); });
+
+    /* ---------- INITIALISE ---------- */
+    loadSettings();
+    calculate();   // render using whatever was loaded
+  </script>
+</body>
+</html>
