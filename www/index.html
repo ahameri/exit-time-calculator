@@ -6,7 +6,7 @@
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Exit Time Calculator</title>
   <style>
-    :root {
+    :root{
       --bg:#0f172a; --card:#1e293b; --card-border:#334155;
       --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8;
       --accent-glow:rgba(56,189,248,.2); --pill-bg:#0f172a;
@@ -128,7 +128,7 @@
       <p>Entrance + Shift − 15 m − 30 m</p>
     </div>
 
-    <!-- Entrance section --------------------------------------------------- -->
+    <!-- Entrance --------------------------------------------------- -->
     <div class="section">
       <div class="label-row">
         <label for="entrance">Entrance Time</label>
@@ -141,7 +141,7 @@
       <div class="entrance-info" id="entranceInfo"></div>
     </div>
 
-    <!-- Shift selector ------------------------------------------------------ -->
+    <!-- Shift selector -------------------------------------------- -->
     <div class="section">
       <div class="label-row"><label>Worked Time</label></div>
       <div class="shift-grid">
@@ -171,7 +171,7 @@
       </div>
     </div>
 
-    <!-- Deductions ---------------------------------------------------------- -->
+    <!-- Deductions ------------------------------------------------ -->
     <label class="toggle-row" for="deduct15">
       <span>Subtract 15 minutes (‑15 m)</span>
       <input type="checkbox" id="deduct15" checked />
@@ -182,7 +182,7 @@
       <input type="checkbox" id="deduct30" checked />
     </label>
 
-    <!-- Result -------------------------------------------------------------- -->
+    <!-- Result ---------------------------------------------------- -->
     <div class="result-box">
       <div class="result-label">Your Exit Time</div>
       <div class="result-time" id="exitTime">17:15</div>
@@ -210,22 +210,20 @@
     const nextDayWrap     = document.getElementById('nextDayWrap');
 
     /* ---------- STATE ---------- */
-    let selectedShiftMins = 570; // default 9.5 h (570 min)
+    let selectedShiftMins = 570; // default 9.5 h = 570 min
     let isCustom = false;
 
     const pad = n => String(n).padStart(2, '0');
 
     /* ---------- PERSISTENCE ---------- */
     function loadSettings() {
-      // entrance time (only HH:MM)
+      // time only
       const savedEntrance = localStorage.getItem('entranceTime');
       if (savedEntrance) entranceInput.value = savedEntrance;
 
-      // saved full dated clock‑in (optional)
+      // full clock‑in (date + time)
       const savedClockIn = localStorage.getItem('clockInFull');
-      if (savedClockIn) {
-        entranceInfo.textContent = `Clock‑In: ${savedClockIn}`;
-      }
+      if (savedClockIn) entranceInfo.textContent = `Clock‑In: ${savedClockIn}`;
 
       // shift
       const savedShift = localStorage.getItem('shiftMins');
@@ -257,34 +255,29 @@
 
     function saveSettings() {
       localStorage.setItem('entranceTime', entranceInput.value);
-      // shift
       localStorage.setItem('shiftMins', isCustom ? 'custom' : String(selectedShiftMins));
       if (isCustom) {
         localStorage.setItem('customH', customH.value);
         localStorage.setItem('customM', customM.value);
       }
-      // deductions
       localStorage.setItem('deduct15', deduct15.checked);
       localStorage.setItem('deduct30', deduct30.checked);
     }
 
-    /* ---------- CLOCK‑IN LOGIC ---------- */
+    /* ---------- CLOCK‑IN ---------- */
     function recordClockIn() {
       const now = new Date();
       const dateStr = now.toISOString().split('T')[0];               // YYYY‑MM‑DD
       const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`; // HH:MM
       const full = `${dateStr} ${timeStr}`;
 
-      // Show it in the UI
       entranceInfo.textContent = `Clock‑In: ${full}`;
-
-      // Save for later sessions
       localStorage.setItem('clockInFull', full);
 
-      // Also fill the time input (so calculations use this moment)
+      // also fill the time input so the calculator uses the right hour/minute
       entranceInput.value = timeStr;
-      calculate();   // re‑run after we just set a new entrance
-      saveSettings(); // persist the plain HH:MM as before
+      calculate();
+      saveSettings();
     }
 
     /* ---------- CALCULATION ---------- */
@@ -292,33 +285,53 @@
       const timeVal = entranceInput.value;
       if (!timeVal) return;
       const [inH, inM] = timeVal.split(':').map(Number);
-      const startMins = inH * 60 + inM;
+      const startMins = inH * 60 + inM;   // minutes of the *picker* time
 
-      // Work minutes
+      /* ----- BUILD THE START DATE ----- */
+      // default: today + picker time
+      let startDate = new Date();
+      startDate.setHours(inH, inM, 0, 0);
+
+      // if we have a stored full Clock‑In, respect it
+      const savedClockIn = localStorage.getItem('clockInFull');
+      if (savedClockIn) {
+        const [savedDate, savedTime] = savedClockIn.split(' ');
+        const stored = new Date(`${savedDate}T${savedTime}:00`);
+
+        const pickerMatchesStored = (inH === stored.getHours() && inM === stored.getMinutes());
+
+        if (pickerMatchesStored) {
+          // user didn't edit the time after clock‑in → keep the exact stored datetime
+          startDate = stored;
+        } else {
+          // user changed the time → keep the stored *date* but replace hour/minute
+          startDate = new Date(stored);
+          startDate.setHours(inH, inM, 0, 0);
+        }
+      }
+
+      /* ----- SHIFT & DEDUCTION ----- */
       let workMins = selectedShiftMins;
       if (isCustom) {
         const h = Math.max(0, parseInt(customH.value, 10) || 0);
         const m = Math.max(0, Math.min(59, parseInt(customM.value, 10) || 0));
         workMins = h * 60 + m;
       }
-
-      // Total deduction
       const deduction = (deduct15.checked ? 15 : 0) + (deduct30.checked ? 30 : 0);
-      let endMins = startMins + workMins - deduction;
 
-      // Normalise days
-      let dayOffset = 0;
-      while (endMins < 0) { endMins += 1440; dayOffset--; }
-      if (endMins >= 1440) {
-        dayOffset = Math.floor(endMins / 1440);
-        endMins = endMins % 1440;
-      }
+      // Apply shift minutes and deduction directly on the Date object
+      startDate.setMinutes(startDate.getMinutes() + workMins - deduction);
 
-      const outH = Math.floor(endMins / 60);
-      const outM = endMins % 60;
+      /* ----- FORMAT RESULT ----- */
+      const outH = startDate.getHours();
+      const outM = startDate.getMinutes();
       exitTimeEl.textContent = `${pad(outH)}:${pad(outM)}`;
 
-      // Human‑readable formula
+      // full, localized date for the result (e.g., "Fri 23 Dec 2026")
+      const options = { weekday:'short', day:'numeric', month:'short', year:'numeric' };
+      dateInfoEl.textContent = startDate.toLocaleDateString(undefined, options);
+
+      // human‑readable formula
       const workH = Math.floor(workMins / 60);
       const workM = workMins % 60;
       const parts = [
@@ -329,36 +342,16 @@
       ].filter(Boolean).join(' ');
       formulaTextEl.textContent = parts;
 
-      // Build Date object for the resulting moment.
-      // Start with today’s date (or the saved clock‑in date if it exists)
-      let startDate = new Date();
-      const savedClockIn = localStorage.getItem('clockInFull');
-      if (savedClockIn) {
-        // savedClockIn = "2026‑12‑22 08:15"
-        const [d, t] = savedClockIn.split(' ');
-        startDate = new Date(`${d}T${t}:00`);
-        // Override hour/minute with the selected entrance time (in case user edited the input)
-        startDate.setHours(inH, inM, 0, 0);
-      } else {
-        startDate.setHours(inH, inM, 0, 0);
-      }
-
-      // Apply work minutes & deductions
-      startDate.setMinutes(startDate.getMinutes() + workMins - deduction);
-
-      // Format result date (e.g. "Mon 22 Dec 2026")
-      const options = { weekday:'short', day:'numeric', month:'short', year:'numeric' };
-      const formattedResultDate = startDate.toLocaleDateString(undefined, options);
-      dateInfoEl.textContent = formattedResultDate;
-
-      // Next‑day badge (still useful when you only look at time)
-      nextDayWrap.innerHTML = dayOffset > 0
-        ? `<div class="next-day-badge">+${dayOffset} day${dayOffset>1?'s':''}</div>`
+      // Optional next‑day badge – shows how many days we moved forward
+      const now = new Date();
+      const dayDiff = Math.round((startDate - now) / (1000 * 60 * 60 * 24));
+      nextDayWrap.innerHTML = dayDiff > 0
+        ? `<div class="next-day-badge">+${dayDiff} day${dayDiff>1?'s':''}</div>`
         : '';
     }
 
     /* ---------- EVENT LISTENERS ---------- */
-    // Shift buttons
+    // Shift selection
     shiftBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         shiftBtns.forEach(b => b.classList.remove('active'));
@@ -385,7 +378,7 @@
       saveSettings();
     });
 
-    // Clock‑in (time + date)
+    // Record full Clock‑In (date + time)
     clockInBtn.addEventListener('click', recordClockIn);
 
     // Other inputs
